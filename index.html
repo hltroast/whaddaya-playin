@@ -9,9 +9,13 @@
     <body>
         <header>
             <h1 class="logo">Whaddaya Playin'?</h1>
+            <nav>
+                <button class="nav-tab active" data-page="home">Home</button>
+                <button class="nav-tab" data-page="wishlist">Wishlist</button>
+            </nav>
         </header>
 
-        <main>
+        <main id="homePage">
             <section id="searchColumn">
                 <h2>Find Steam Games</h2>
                 <input id="searchBox" type="text" placeholder="Enter a game" autocomplete="off">
@@ -35,6 +39,11 @@
                 </div>
             </section>
         </main>
+
+        <section id="wishlistPage" hidden>
+            <h2>Wishlist</h2>
+            <div id="wishlistGrid"></div>
+        </section>
 
         <footer>
             <p>Electron is running.</p>

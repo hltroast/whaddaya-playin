@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, protocol, net } = require('electron');                                          //Imports. Pulling "app", "BrowserWindow", and "ipcMain" tools out of Electron package
+const { app, BrowserWindow, ipcMain, protocol, net, shell } = require('electron');                                          //Imports. Pulling "app", "BrowserWindow", and "ipcMain" tools out of Electron package
 const path = require('node:path');                                                                    //Built-in Node tool for building filepaths
 const { openDatabase, storeTags, storeGames, computeIdf } = require('./database');                                 //Database functions from database.js
 const fs = require('node:fs');                                                                        //Built-in Node tool for file system access
@@ -29,6 +29,10 @@ function createWindow() {                                                       
     webPreferences: { preload: path.join(__dirname, 'preload.js')}
   });
   win.loadFile('index.html');                                                                         //HTML page gets popped into window
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://store.steampowered.com/')) shell.openExternal(url);
+    return { action: 'deny' };
+  })
 }
 
 ipcMain.handle('update-database', async(event,mode) => {
@@ -110,6 +114,36 @@ ipcMain.handle('recommend', async (event, gameIds, count) => {                  
   const results = recommend(db, gameIds, safeCount);
   //if(results.length) console.table(explainMatch(db, gameIds, results[0].game_id));                    //Prints top result score details in terminal
   return { results };
+});
+
+ipcMain.handle('wishlist-add', async (event, gameId) => {
+  if (!Number.isInteger(gameId)) return;
+  db.prepare('INSERT OR IGNORE INTO Wishlist (game_id) VALUES (?)').run(gameId);
+});
+
+ipcMain.handle('wishlist-remove', async (event, gameId) => {
+  db.prepare('DELETE FROM Wishlist WHERE game_id = ?').run(gameId);
+});
+
+ipcMain.handle('get-wishlist', async () => {
+  return db.prepare(`
+    SELECT g.game_id, g.name FROM Wishlist w
+    JOIN Games g ON g.game_id = w.game_id
+    WHERE g.hidden = 0
+    ORDER BY w.date_added`).all();
+});
+
+ipcMain.handle('ignore-game', async (event, gameId, inputIds, shownIds) => {
+  if (!Number.isInteger(gameId)) return null;
+  db.prepare('UPDATE Games SET hidden = 1 WHERE game_id = ?').run(gameId);
+  if (!Array.isArray(inputIds) || inputIds.length === 0) return null;
+  const results = recommend(db, inputIds, shownIds.length);
+  return results.find(g => !shownIds.includes(g.game_id)) ?? null;
+});
+
+ipcMain.on('open-store', (event, appId) => {
+  const id = Number(appId);
+  if (Number.isInteger(id) && id > 0) shell.openExternal(`https://store.steampowered.com/app/${id}/`)
 });
 
 
